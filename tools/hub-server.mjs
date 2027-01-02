@@ -12,7 +12,7 @@ import { join, extname, resolve, sep, dirname, basename, relative } from 'node:p
 import { fileURLToPath } from 'node:url'
 import { createRueckfragen, STUFEN, cleanAntworten, antwortBlock } from './rueckfragen.mjs'
 import { TYPEN, TYP_NAMEN, WEG_NAMEN, einordnen, pfadOptionen } from './auftrag.mjs'
-import { systemPrompt, helfer, planPrompt, bauPrompt, fixPrompt, blickPrompt, spielStelle } from './vorlagen.mjs'
+import { systemPrompt, helfer, planPrompt, bauPrompt, fixPrompt, blickPrompt, fortPrompt, spielStelle } from './vorlagen.mjs'
 import { lauefeOrdner, neuerLauf, phase, parsePlan, planDateien, aufraeumen, entscheide, kurzBericht, BLICK_TYPEN } from './pipeline.mjs'
 import { PUNKTE, bewerte, offenePunkte, fixAuftrag } from './checkliste.mjs'
 import { createUnity } from './unity/dienst.mjs'
@@ -300,6 +300,10 @@ const verlaufVon = project => history.filter(m => (m.role === 'user' || m.role =
 
 // Pipeline-Vorderseite (PLAN §2.1): Auftrag einordnen → Weg/Modell → (Plan, nur lesend) → Bauen mit Vorlage
 // spiel = Kennung eines vorhandenen Unity-Spiels (prüft /api/chat) · develop = „Mit Claude entwickeln“: neues Spiel, gründlich
+const neuerRun = ({ opts, spiel, original, annahmen, lauf, typ, pfad, popt, fix, live }) => ({ child: null, stopped: false, errShown: false, tracker: createTracker(ROOT), zeiten: createSchrittzeiten(), bilder: createChatbilder({ root: ROOT, dir: CHATBILDER, zeige: m => push({ role: 'bilder', ...m, ...projektFeld(spiel) }) }), snap: null, opts, usage: null, usageSumme: null,
+  project: spiel, original, round: 1, annahmen, startMs: Date.now(), previousSteps: 0, previousAgents: 0,
+  lauf, typ, pfad, popt, plan: null, phasen: lauf.phasen, fix, phase: 'auftrag',
+  live, clStart: ladeCl(spiel), pruefAc: null, pruefSlug: null, buildOk: null, endCode: null, mal: 0 })
 async function startRun(text, spiel, context, antworten = [], annahmen = false, { typ, fix, develop = false, budget, live = null } = {}) {
   pendingFragen?.stop(); pendingFragen = null
   const mode = settings.mode
@@ -331,10 +335,7 @@ async function startRun(text, spiel, context, antworten = [], annahmen = false, 
     lauf = neuerLauf(LAEUFE, { slug: spiel, typ: a.typ, pfad: a.pfad, grund: a.grund, mode, model: popt.model, effort: popt.effort, text: original.slice(0, 4000), ...(fixPunkt ? { fix: fixPunkt } : {}) }, ROOT)
   } catch (e) { console.error('Lauf', e.message) }
   lauf ??= { id: null, dir: null, rel: null, phasen: [] }
-  run = { child: null, stopped: false, errShown: false, tracker: createTracker(ROOT), zeiten: createSchrittzeiten(), bilder: createChatbilder({ root: ROOT, dir: CHATBILDER, zeige: m => push({ role: 'bilder', ...m, ...projektFeld(spiel) }) }), snap: null, opts, usage: null, usageSumme: null,
-    project: spiel, original, round: 1, annahmen, startMs: Date.now(), previousSteps: 0, previousAgents: 0,
-    lauf, typ: a.typ, pfad: a.pfad, popt, plan: null, phasen: lauf.phasen, fix: fixPunkt, phase: 'auftrag',
-    live, clStart: ladeCl(spiel), pruefAc: null, pruefSlug: null, buildOk: null, endCode: null }
+  run = neuerRun({ opts, spiel, original, annahmen, lauf, typ: a.typ, pfad: a.pfad, popt, fix: fixPunkt, live })
   phase(lauf, 'auftrag', send).ende(true, a.grund)
   notice('Auftrag · ' + (TYP_NAMEN[a.typ] || a.typ) + ' · ' + WEG_NAMEN[a.pfad] + (live ? ' · aus dem laufenden Spiel' : ''))
   if (verlauf) notice('Neues Gespräch für dieses Spiel (das alte war sehr lang) · die letzten Nachrichten gehen mit')
@@ -342,7 +343,9 @@ async function startRun(text, spiel, context, antworten = [], annahmen = false, 
   if (settings.mode === 'meisterwerk') { setMode(DEFAULT_MODE); save('settings.json', settings); send({ type: 'settings', ...view(), reset: 'meisterwerk' }) }
   liveText = ''
   send({ type: 'busy', v: true, kind: 'run' }); sendActivity()
+  merkeLauf('start')
   run.snap = run.letzterSnap = await snapshot().catch(() => null)   // Stand vor Claudes Änderungen (für „Rückgängig“)
+  merkeLauf('start')
   if (run.stopped) return finishRun(null)
   if (popt.plan) {
     const abbruch = await planSchritt(original + (live ? '\n\n' + spielStelle(live.stelle) : ''), verlauf, vorarbeit, uebersicht)
@@ -391,7 +394,64 @@ const kuerzenVorn = (t, n) => (t.length > n ? t.slice(0, n - 1) + '…' : t)
 function sageImSpiel(r, ok) {
   if (r.stopped) return r.nichtMehr ? undefined : unity.sage(r.project, 'fehler', 'Gestoppt')
   if (r.buildOk === false) return unity.sage(r.project, 'fehler', 'Der neue Stand hat noch einen Fehler, du spielst den alten weiter')
+  if (ok && r.geaendert && !r.buildOk) return unity.sage(r.project, 'fehler', 'Claude ist fertig, aber der neue Stand ist nicht gebaut. Mehr steht im Hub')
+  if (ok && r.errShown) ok = false
+  if (ok && !r.geaendert) return unity.sage(r.project, 'fertig', 'Nichts am Spiel geändert' + (r.letzterText ? ' · ' + zeileAus(r.letzterText) : ''))
   unity.sage(r.project, ok ? 'fertig' : 'fehler', ok ? (r.imSpiel ? 'Schon im Spiel' + (r.letzterText ? ' · ' + zeileAus(r.letzterText) : '') : zeileAus(r.letzterText) || 'Fertig') : 'Das hat nicht geklappt, mehr steht im Hub')
+}
+
+// ---------- Auftrag übersteht einen Neustart des Dienstes ----------
+// lauf.json = der laufende Auftrag. Liegt sie beim Start noch da, wurde der Dienst mittendrin beendet: Claude arbeitet dann oft
+// allein weiter, aber niemand baut das Ergebnis. bei: start (Claude lief noch nicht) · claude · bau (Claude ist fertig)
+const LAUF_DATEI = join(STATE, 'lauf.json')
+// Startzeit des Prozesses (Linux): dieselbe Nummer kann später ein anderes Programm haben
+const prozessStart = pid => { try { return readFileSync(`/proc/${pid}/stat`, 'utf8').split(') ').pop().split(' ')[19] } catch { return null } }
+const lebtNoch = x => !!x.pid && !!x.pidStart && prozessStart(x.pid) === x.pidStart
+function merkeLauf(bei) {
+  const r = run; if (!r) return
+  r.bei = bei
+  const pid = bei === 'claude' ? r.child?.pid : null
+  save('lauf.json', { bei, pid: pid || null, pidStart: pid ? prozessStart(pid) : null, project: r.project, original: r.original, typ: r.typ, pfad: r.pfad, popt: r.popt, opts: r.opts, fix: r.fix,
+    live: r.live ? { text: r.live.text, stelle: r.live.stelle } : null, lauf: r.lauf, snap: r.snap, startMs: r.startMs, plan: r.plan, mal: r.mal })
+}
+const vergissLauf = () => rmSync(LAUF_DATEI, { force: true })
+async function setzeFort() {
+  const x = load('lauf.json', null)
+  if (!x) return false
+  if (!istUnity(x.project) || !spielDa(x.project) || typeof x.original !== 'string' || !x.popt || !x.opts) { vergissLauf(); return false }
+  const lauf = x.lauf?.dir && existsSync(x.lauf.dir) ? { ...x.lauf, phasen: x.lauf.phasen || [] } : { id: null, dir: null, rel: null, phasen: [] }
+  run = neuerRun({ ...x, spiel: x.project, annahmen: false, lauf })
+  const r = run
+  Object.assign(r, { mal: (x.mal || 0) + 1, plan: x.plan || null, startMs: x.startMs || Date.now(), snap: x.snap || null, letzterSnap: x.snap || null, phase: 'bauen' })
+  // Zeitgrenze ab jetzt: Der Hub kann lange zu gewesen sein
+  const lebt = lebtNoch(x)
+  if (!lebt) r.startMs = Date.now()
+  send({ type: 'busy', v: true, kind: 'run' }); sendActivity()
+  if (r.mal > 2) {
+    vergissLauf()
+    push({ role: 'error', text: `Der Hub wurde bei diesem Auftrag mehrmals beendet, ich versuche es nicht weiter: „${r.original.slice(0, 200)}“`, project: r.project })
+    return finishRun(1).then(() => true)
+  }
+  save('lauf.json', { ...x, mal: r.mal })
+  if (x.bei === 'claude' && lebt) {
+    notice('Der Hub wurde mitten im Auftrag neu gestartet · Claude arbeitet weiter, danach wird gebaut')
+    r.child = { pid: x.pid, kill: sig => { try { process.kill(x.pid, sig) } catch { } } }
+    const ende = Date.now() + Math.min(x.popt.wandMs || 45 * 60000, 60 * 60000)
+    while (lebtNoch(x) && !r.stopped) {
+      if (Date.now() > ende) r.child.kill('SIGTERM')
+      await new Promise(f => setTimeout(f, 500))
+    }
+    r.child = null
+  } else if (x.bei !== 'claude') notice('Der Hub wurde mitten im Auftrag neu gestartet · ' + (x.bei === 'bau' ? 'Die Änderung wird jetzt gebaut' : 'Claude fängt jetzt an'))
+  else notice('Der Hub wurde mitten im Auftrag beendet · Claude macht dort weiter, wo er war')
+  if (!r.snap && x.bei === 'start') r.snap = r.letzterSnap = await snapshot().catch(() => null)
+  if (r.stopped) return finishRun(null).then(() => true)
+  if (x.bei === 'bau') return finishRun(0).then(() => true)
+  // Ob Claude fertig war, weiß niemand: Im selben Gespräch nachsehen lassen, ohne Gespräch beginnt der Auftrag neu
+  const fort = x.bei === 'claude' && !!sitzungen[r.project]
+  const prompt = fort ? fortPrompt({ ziel: r.original, spiel: r.project }) : bauPrompt({ text: r.original, antworten: [], typ: r.typ, pfad: r.pfad, spiel: r.project, plan: r.plan, kontext: '', annahmen: true, live: r.live?.stelle, karte: sitzungen[r.project] ? '' : karte(unity.finde(r.project)), modelle: r.typ === 'fehler' ? '' : modellText(ROOT, unity.finde(r.project)) })
+  await finishRun(await claudeRunde(prompt))
+  return true
 }
 
 // Claude-Aufruf mit Live-Ereignissen; → { code, err }
@@ -399,6 +459,7 @@ function spawnClaude(args, input, image) {
   return new Promise(done => {
     const child = spawn(CLAUDE, args, { cwd: ROOT, env: CLAUDE_ENV, stdio: ['pipe', 'pipe', 'pipe'] })
     run.child = child
+    merkeLauf('claude')
     child.stdout.setEncoding('utf8'); child.stderr.setEncoding('utf8')
     let buf = '', errBuf = ''
     child.stdout.on('data', d => {
@@ -673,10 +734,11 @@ function starteHandpruefung(slug, tiefe) {
 
 async function finishRun(code) {
   const r = run
+  merkeLauf('bau')
   r.bilder.ende()
   let cl = null
   const fertigGebaut = code === 0 && !r.stopped && !r.errShown && !!r.popt?.pruefTiefe
-  const geaendert = fertigGebaut && await geaendertSeitRunde(r)
+  const geaendert = r.geaendert = fertigGebaut && await geaendertSeitRunde(r)
   // Eine reine Frage ändert nichts – dann gibt es auch nichts zu bauen und zu prüfen
   const pruefbar = geaendert && !r.stopped && spielDa(r.project)
   if (pruefbar) {
@@ -698,7 +760,7 @@ async function finishRun(code) {
       if (fremd.length) notice('Achtung: Dabei wurde auch ein anderes Spiel geändert (' + fremd.join(', ') + '). Mit „Rückgängig“ holst du den Stand davor zurück.')
     } catch (e) { console.error('Vergleich', e.message) }
   }
-  run = null; liveText = ''
+  run = null; liveText = ''; vergissLauf()
   const gemessen = cl && cl.verfuegbar !== false
   const secs = Math.round((Date.now() - (r.started || st.started || r.startMs)) / 1000)
   const usage = plusUsage(r.planUsage, r.usageSumme, r.usage)
@@ -707,7 +769,8 @@ async function finishRun(code) {
   if (sz && code !== null) { sz.runden = (sz.runden || 0) + 1; if (files.length || r.plan) sz.letzter = { plan: r.plan, dateien: files.slice(0, 12) }; sz.zuletzt = Date.now(); save('sessions.json', sitzungen) }
   const ok = !r.stopped && (r.endCode ?? code) === 0
   const scoreVorher = Number.isFinite(r.clStart?.score) ? r.clStart.score : null
-  push({ role: 'done', ok, stopped: r.stopped, secs, steps: st.steps + r.previousSteps, agents: st.agents + r.previousAgents, files, snap: files.length && r.snap ? r.snap : null, usage, ...r.opts,
+  // Fertig heißt: gebaut. Sonst steht dabei, dass im Spiel noch der alte Stand läuft
+  push({ role: 'done', ok, ...(ok && pruefbar && !r.buildOk ? { nichtGebaut: true } : {}), stopped: r.stopped, secs, steps: st.steps + r.previousSteps, agents: st.agents + r.previousAgents, files, snap: files.length && r.snap ? r.snap : null, usage, ...r.opts,
     lauf: r.lauf?.id || null, typ: r.typ, pfad: r.pfad, phasen: (r.lauf?.phasen || []).map(x => ({ ...x })), runden: r.round,
     ...(gemessen ? { checkliste: { score: cl.score, fertig: cl.fertig, pflichtOffen: cl.pflichtOffen } } : {}), scoreVorher, ...projektFeld(r.project) })
   send({ type: 'busy', v: false })
@@ -837,7 +900,7 @@ async function handle(req, res) {
   if (!HOSTS.has(req.headers.host || '')) { res.writeHead(403); return res.end('Nur lokal') }
   const url = new URL(req.url, `http://${req.headers.host}`)
   const p = url.pathname
-  if (p === '/api/ping') return json(res, 200, { app: 'spielwerk' })
+  if (p === '/api/ping') return json(res, 200, { app: 'spielwerk', arbeitet: !!(run || saving || pruefJob || unity.job || schlange.length) }) // Startskript: dann nicht neu starten
   if (!p.startsWith('/api/')) {
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end() }
     if (!existsSync(join(DIST, 'index.html'))) {
@@ -982,7 +1045,8 @@ server.on('error', e => { console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} 
 // Erst den Port belegen (verhindert zwei Dienste gleichzeitig), dann bauen.
 server.listen(PORT, '127.0.0.1', async () => {
   console.log(`Spielwerk läuft: http://localhost:${PORT}`)
-  naechsterWunsch() // Rest aus der Zeit vor dem Neustart
+  // Erst der unterbrochene Auftrag, dann der Rest aus der Zeit vor dem Neustart
+  setzeFort().catch(e => { console.error('Fortsetzen', e); vergissLauf(); if (run) return finishRun(1) }).then(x => { if (!x) naechsterWunsch() })
   // SKIP_BUILD (Tests): dist gilt als aktuell
   if (process.env.SPIELWERK_SKIP_BUILD && existsSync(join(DIST, 'index.html'))) { lastBuild = { ok: true }; return }
   console.log('Baue …'); const r = await build(); console.log(r.ok ? 'Gebaut.' : 'Bau fehlgeschlagen:\n' + r.err)

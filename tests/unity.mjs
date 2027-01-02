@@ -29,7 +29,7 @@ for (const datei of ['m2', 'm3', 'm4', 'm5', 'm6', 's1', 's2', 's3']) {
   check(!fehlt.length && !klemmt.length && Object.keys(d.orte).length > 0 && d.gegner.length >= 10, `${datei}: ${Object.keys(d.orte).join(', ')} · ${d.gegner.length} Gegner${fehlt.length ? ` – ohne Ort: ${fehlt}` : ''}${klemmt.length ? ` – ${klemmt.length} im Auto` : ''}`)
   check(innen.length > 0 && innen.every((q) => q.raeume.length >= 10 && q.treppe && q.moebel.length > 40 && q.waende.some((w) => w.oeffnungen.some((o) => o.art === 'haustuer'))), `${datei}: ${innen.length} Häuser von innen, ${innen.reduce((n, q) => n + q.moebel.length, 0)} Möbel`)
 }
-check(D['waffen.json'].length === 9 && D['waffen.json'].every((w) => w.Name && w.dmg > 0) && D['missionen.json'].length === 6, 'neun Waffen, sechs Missionen')
+check(D['waffen.json'].length >= 9 && new Set(D['waffen.json'].map((w) => w.Name)).size === D['waffen.json'].length && D['waffen.json'].every((w) => w.Name && w.dmg > 0) && D['missionen.json'].length === 6, `${D['waffen.json'].length} Waffen (mindestens neun), sechs Missionen`)
 // Menschen hinter den Uniformen: genug für eine Kampagne ohne Wiederholung, jeder Satz kurz und passend zu jedem Namen
 {
   const m = D['menschen.json'], SOLL = { vornamen: 70, nachnamen: 90, saetze: 130, anrufe: 14, plausch: 24, trauer: 12, aufgeben: 12, flehen: 14, sterben: 20, danke: 6, vorwurf: 4 }, MAX = { saetze: 75, plausch: 60, trauer: 60, aufgeben: 60, flehen: 60, sterben: 30, danke: 40 }

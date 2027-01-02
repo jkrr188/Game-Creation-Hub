@@ -3,6 +3,7 @@
 import { writeFileSync, appendFileSync, readFileSync } from 'node:fs'
 const DATEN = 'unity/GameCreationHub/Assets/Daten/'
 let input = ''
+process.stdout.on('error', () => { }) // wie das echte Claude: arbeitet weiter, wenn der Hub weg ist
 process.stdin.on('data', d => input += d)
 process.stdin.on('end', async () => {
   const args = process.argv.slice(2)
@@ -82,7 +83,10 @@ process.stdin.on('end', async () => {
   const file = process.cwd() + '/' + DATEN + '__probe__.txt'
   se({ type: 'content_block_start', index: 1, content_block: { type: 'tool_use', name: 'Write', input: {} } })
   se({ type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json: `{"file_path": "${file}", "content": "` + 'x'.repeat(3000) } })
-  if (input.includes('LANGSAM')) await wait(20000)
+  // HALBLANG: lang genug, um den Hub mittendrin zu beenden. Nach einem Neustart geht es zügig weiter
+  const fort = /^## Weiter nach Neustart$/m.test(input)
+  if (input.includes('LANGSAM') && !fort) await wait(20000)
+  if (input.includes('HALBLANG') && !fort) await wait(5000)
   out({ type: 'assistant', session_id: 'sess-1', message: { content: [{ type: 'tool_use', id: 'tw1', name: 'Write', input: { file_path: file, content: 'hi' } }] } })
   if (input.includes('DATEI')) { writeFileSync(file, 'hi'); writeFileSync(DATEN + '__größe__.txt', 'ü') }
   // Pipeline-Test (FAKE_AENDERT=1, AENDERT im Auftrag oder „Beheben“): jeder Bau ändert eine Datei, außer bei NURFRAGE oder in einer
@@ -95,7 +99,7 @@ process.stdin.on('end', async () => {
   }
   if (/UWELT/.test(input)) writeFileSync(String(arg('--append-system-prompt')).match(/Aktives Spiel: (unity\/[^ ]+\/) /)[1] + 'welt.json', JSON.stringify({ dinge: ['Sonne', 'fehlt'] })) // nur Licht und Dinge
   if (/UBAU/.test(input)) writeFileSync(String(arg('--append-system-prompt')).match(/Aktives Spiel: (unity\/[^ ]+\/) /)[1] + 'Editor/Bau.cs', `// ${Date.now()}\n`) // Szenenbau ändern
-  if (/UMACHT|UKAPUTT/.test(input)) {
+  if (/UMACHT|UKAPUTT/.test(input) && !fort) {
     const ordner = (String(arg('--append-system-prompt') || '').match(/Aktives Spiel: (unity\/[^ ]+\/) /) || [])[1]
     if (ordner) writeFileSync(ordner + 'Skripte/Test.cs', input.includes('UKAPUTT') && !/^## (Prüf|Blick)-Runde$/m.test(input) ? '// CSFEHLER\n' : `// ${Date.now()}\n`)
   }

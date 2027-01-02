@@ -111,6 +111,10 @@ command -v node >/dev/null || fail "Node.js fehlt. Bitte einmal tools/install-ub
 exec 9>.spielwerk/launch.lock
 if ! flock -n 9; then for i in $(seq 1 120); do alive && { open_browser; exit 0; }; sleep 0.5; done; exit 0; fi
 
+# Läuft gerade ein Auftrag oder ein Bau? Dann nur das Fenster öffnen: Ein Neustart (oder neue Dateien mittendrin) würde ihn abbrechen.
+arbeitet() { node -e "fetch('http://127.0.0.1:$PORT/api/ping').then(r=>r.json()).then(j=>process.exit(j.arbeitet?0:1)).catch(()=>process.exit(1))" 2>/dev/null; }
+if arbeitet; then say "Claude arbeitet gerade, das Update kommt beim nächsten Start."; open_browser; exit 0; fi
+
 # Neuesten Stand holen. Eigene Änderungen aus dem Hub werden vorher lokal gesichert (Commit), nichts geht verloren.
 # Halb fertiges Zusammenführen nie festschreiben.
 if [ -f .git/MERGE_HEAD ] || [ -n "$(git diff --name-only --diff-filter=U 2>/dev/null)" ]; then git merge --abort >/dev/null 2>&1; fi

@@ -190,6 +190,9 @@ export function fixPrompt({ runde, max, ziel, plan, offen, bericht, bilder, spie
   ].filter(Boolean).join('\n\n')
 }
 
+// Nach einem Neustart des Dienstes mitten im Auftrag: im selben Gespräch zu Ende bringen
+export const fortPrompt = ({ ziel, spiel } = {}) => [abschnitt('Weiter nach Neustart', vorlage('fort-runde', grundVars({ spiel }))), abschnitt('Ziel (Daten)', daten(ziel, 2000))].filter(Boolean).join('\n\n')
+
 // Blick-Runde: einmal nach der ersten grünen Prüfung – Claude sieht sein Ergebnis an und bessert die schwächsten Stellen nach
 export function blickPrompt({ runde, max, ziel, plan, bericht, bilder, spiel } = {}) {
   const wenn = Array.isArray(plan?.fertigWenn) ? plan.fertigWenn.filter(x => typeof x === 'string').slice(0, 8).map((x, i) => `${i + 1}. ${kurz(x, 300)}`).join('\n') : ''
